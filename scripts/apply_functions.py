@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Pas een functiebestand toe op een gespreksagent in Home Assistant.
+"""Apply a function file to a Home Assistant conversation agent.
 
-Werkt met de REST- en WebSocket-API van Home Assistant; geen extra pakketten nodig
-(alleen 'requests'). Print nooit een token.
+Uses the Home Assistant REST and WebSocket API; no extra packages needed
+(only 'requests'). Never prints a token.
 
     export HA_URL="http://homeassistant.local:8123"
     export HA_TOKEN="..."
-    python3 scripts/apply_functions.py --agent Beheer --file functions/beheer.yaml
+    python3 scripts/apply_functions.py --agent "Living Room" --file functions/admin.yaml
 
-Het script zoekt de subentry met die naam, opent de bewerkstroom, vervangt alleen het
-veld "functions" en laat alle andere instellingen staan.
+The script looks up the subentry by title, opens the edit flow, replaces only the
+"functions" field and leaves every other setting untouched.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ import requests
 
 
 def _ws_connect(url, token, timeout=15.0):
-    """Minimale WebSocket-client (RFC 6455) voor de HA-API, zonder extra bibliotheken."""
+    """Minimal WebSocket client (RFC 6455) for the HA API, without extra libraries."""
     u = urlparse(url)
     host = u.hostname or "localhost"
     port = u.port or (443 if u.scheme == "https" else 80)
@@ -42,13 +42,13 @@ def _ws_connect(url, token, timeout=15.0):
         buf += sock.recv(4096)
     head, _, rest = buf.partition(b'\r\n\r\n')
     if b"101" not in head.split(b"\r\n")[0]:
-        raise RuntimeError("WebSocket-handshake geweigerd")
+        raise RuntimeError("WebSocket handshake rejected")
     ws = _WS(sock, rest)
     if "auth_required" not in ws.recv():
         raise RuntimeError("Onverwacht eerste bericht")
     ws.send(json.dumps({"type": "auth", "access_token": token}))
     if "auth_ok" not in ws.recv():
-        raise RuntimeError("Authenticatie geweigerd")
+        raise RuntimeError("Authentication rejected")
     return ws
 
 
@@ -67,7 +67,7 @@ class _WS:
         while len(self.buf) < n:
             chunk = self.sock.recv(65536)
             if not chunk:
-                raise RuntimeError("Verbinding gesloten")
+                raise RuntimeError("Connection closed")
             self.buf += chunk
         out, self.buf = self.buf[:n], self.buf[n:]
         return out
@@ -130,22 +130,22 @@ def find_subentry(ha_url, token, agent):
             for sub in subs or []:
                 if (sub.get('title') or '').strip().lower() == agent.strip().lower():
                     return entry['entry_id'], sub['subentry_id']
-        raise SystemExit('Geen subentry gevonden met de naam %r' % agent)
+        raise SystemExit('No subentry found with title %r' % agent)
     finally:
         sock.close()
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--agent', required=True)
-    ap.add_argument('--file', required=True)
-    ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--agent', required=True, help='conversation agent title as shown in Home Assistant')
+    ap.add_argument('--file', required=True, help='path to the function file (YAML)')
+    ap.add_argument('--dry-run', action='store_true', help='only show, do not save')
     args = ap.parse_args()
 
     ha_url = os.environ.get('HA_URL', '').rstrip('/')
     token = os.environ.get('HA_TOKEN', '')
     if not ha_url or not token:
-        print('HA_URL en HA_TOKEN moeten gezet zijn', file=sys.stderr)
+        print('HA_URL and HA_TOKEN must be set', file=sys.stderr)
         return 2
 
     functions = open(args.file, encoding='utf-8').read()
@@ -156,7 +156,7 @@ def main():
     base = ha_url + '/api/config/config_entries/subentries'
     start = requests.post(base + '/flow', headers=headers, json={'handler': [entry_id, 'conversation'], 'subentry_id': subentry_id}, timeout=30)
     if start.status_code != 200:
-        print('stroom starten mislukt: %s %s' % (start.status_code, start.text[:200]), file=sys.stderr)
+        print('could not start flow: %s %s' % (start.status_code, start.text[:200]), file=sys.stderr)
         return 1
     flow = start.json()
     flow_id = flow['flow_id']
@@ -167,15 +167,15 @@ def main():
     current['functions'] = functions
 
     if args.dry_run:
-        print('dry-run: velden die meegaan:', ', '.join(sorted(current)))
+        print('dry-run: fields that would be sent:', ', '.join(sorted(current)))
         return 0
 
     done = requests.post(base + '/flow/' + flow_id, headers=headers, json=current, timeout=60)
     if done.status_code != 200:
-        print('opslaan mislukt: %s %s' % (done.status_code, done.text[:200]), file=sys.stderr)
+        print('could not save: %s %s' % (done.status_code, done.text[:200]), file=sys.stderr)
         return 1
     body = done.json()
-    print('toegepast:', body.get('reason') or body.get('type'))
+    print('applied:', body.get('reason') or body.get('type'))
     return 0
 
 

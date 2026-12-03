@@ -1,0 +1,114 @@
+- spec:
+    name: ha_overview
+    description: "Overview of the home: areas, floors, labels, total entities and how many have no area or label yet."
+    parameters:
+      type: object
+      properties: {}
+  function:
+    type: template
+    value_template: |-
+      {% set ns = namespace(no_area=0, no_label=0) %}{% for e in states %}{% if not area_id(e.entity_id) %}{% set ns.no_area = ns.no_area + 1 %}{% endif %}{% if not label_id(e.entity_id) %}{% set ns.no_label = ns.no_label + 1 %}{% endif %}{% endfor %}Areas ({{ areas()|length }}): {{ areas()|join(', ') }}
+      Floors ({{ floors()|length }}): {{ floors()|join(', ') }}
+      Labels ({{ labels()|length }}): {{ labels()|join(', ') }}
+      Entities: {{ states|length }}, without area: {{ ns.no_area }}, without label: {{ ns.no_label }}
+- spec:
+    name: ha_entities
+    description: "Find entities and return one row per match: entity_id | name | state | area. Filter by area, label_name and/or search."
+    parameters:
+      type: object
+      properties:
+        area:
+          type: string
+          description: "Area name"
+        label_name:
+          type: string
+          description: "Label name"
+        search:
+          type: string
+          description: "Part of the name or entity_id"
+        limit:
+          type: integer
+          description: "Maximum rows, default 40"
+  function:
+    type: template
+    value_template: |-
+      {% set lim = (limit|default(40))|int %}{% set lb = label_name|default('') %}{% set ar = area|default('') %}{% set q = (search|default(''))|lower %}{% set lb_ents = label_entities(lb) if lb else [] %}{% set ns = namespace(rows=[]) %}{% for e in states %}{% set nm = entity_name(e.entity_id) or '' %}{% set ok = true %}{% if ar and (area_name(e.entity_id) or '')|lower != ar|lower %}{% set ok = false %}{% endif %}{% if lb and e.entity_id not in lb_ents %}{% set ok = false %}{% endif %}{% if q and q not in (e.entity_id ~ ' ' ~ nm)|lower %}{% set ok = false %}{% endif %}{% if ok %}{% set ns.rows = ns.rows + [e.entity_id ~ ' | ' ~ nm ~ ' | ' ~ e.state ~ ' | ' ~ (area_name(e.entity_id) or 'no area')] %}{% endif %}{% endfor %}{{ ns.rows[:lim]|join('
+      ') }}{% if ns.rows|length > lim %}
+      ({{ ns.rows|length }} results, first {{ lim }} shown){% endif %}
+- spec:
+    name: ha_entity_info
+    description: "Details for one entity: state, name, area, device, labels, last changed and attributes."
+    parameters:
+      type: object
+      properties:
+        entity_id:
+          type: string
+          description: "The full entity_id"
+  function:
+    type: template
+    value_template: |-
+      {{ entity_id }} = {{ states(entity_id) }}
+      name: {{ entity_name(entity_id) }}
+      area: {{ area_name(entity_id) or 'none' }}
+      device: {{ device_attr(device_id(entity_id), 'name') or 'none' }}
+      labels: {{ labels(entity_id)|join(', ') or 'none' }}
+      last changed: {{ states[entity_id].last_changed }}
+      attributes: {{ states[entity_id].attributes|tojson|truncate(600) }}
+- spec:
+    name: ha_services
+    description: "Search the bundled list of Home Assistant services (actions). Use this when unsure which service to call."
+    parameters:
+      type: object
+      properties:
+        search:
+          type: string
+          description: "Part of the service name"
+  function:
+    type: template
+    value_template: |-
+      {% set q = (search|default(''))|lower %}{% set cat = ['automation.reload', 'automation.snooze', 'automation.toggle', 'automation.trigger', 'automation.turn_off', 'automation.turn_on', 'automation.turn_on_for', 'calendar.create_event', 'calendar.delete_event', 'calendar.get_events', 'calendar.update_event', 'counter.create', 'counter.decrement', 'counter.delete', 'counter.increment', 'counter.reset', 'counter.set_value', 'homeassistant.add_alias_to_area', 'homeassistant.add_alias_to_entity', 'homeassistant.add_alias_to_floor', 'homeassistant.add_area_to_floor', 'homeassistant.add_category_to_entity', 'homeassistant.add_device_to_area', 'homeassistant.add_entity_to_area', 'homeassistant.add_label_to_area', 'homeassistant.add_label_to_device', 'homeassistant.add_label_to_entity', 'homeassistant.check_config', 'homeassistant.create_area', 'homeassistant.create_category', 'homeassistant.create_floor', 'homeassistant.create_label', 'homeassistant.delete_all_orphaned_entities', 'homeassistant.delete_area', 'homeassistant.delete_category', 'homeassistant.delete_floor', 'homeassistant.delete_label', 'homeassistant.disable_config_entry', 'homeassistant.disable_device', 'homeassistant.disable_entity', 'homeassistant.disable_polling', 'homeassistant.disable_user', 'homeassistant.enable_config_entry', 'homeassistant.enable_device', 'homeassistant.enable_entity', 'homeassistant.enable_polling', 'homeassistant.enable_user', 'homeassistant.expose_entity', 'homeassistant.hide_entity', 'homeassistant.ignore_all_discovered', 'homeassistant.list_orphaned_database_entities', 'homeassistant.reload_all', 'homeassistant.reload_config_entry', 'homeassistant.reload_core_config', 'homeassistant.reload_custom_templates', 'homeassistant.remove_alias_from_area', 'homeassistant.remove_alias_from_entity', 'homeassistant.remove_alias_from_floor', 'homeassistant.remove_area_from_floor', 'homeassistant.remove_category_from_entity', 'homeassistant.remove_device_from_area', 'homeassistant.remove_entity_from_area', 'homeassistant.remove_label_from_area', 'homeassistant.remove_label_from_device', 'homeassistant.remove_label_from_entity', 'homeassistant.rename_entity', 'homeassistant.restart', 'homeassistant.save_persistent_states', 'homeassistant.set_area_aliases', 'homeassistant.set_entity_aliases', 'homeassistant.set_entity_icon', 'homeassistant.set_floor_aliases', 'homeassistant.set_location', 'homeassistant.stop', 'homeassistant.toggle', 'homeassistant.turn_off', 'homeassistant.turn_on', 'homeassistant.unexpose_entity', 'homeassistant.unhide_entity', 'homeassistant.update_area', 'homeassistant.update_category', 'homeassistant.update_device', 'homeassistant.update_entity', 'homeassistant.update_entity_id', 'homeassistant.update_floor', 'homeassistant.update_label', 'input_boolean.create', 'input_boolean.delete', 'input_boolean.reload', 'input_boolean.toggle', 'input_boolean.turn_off', 'input_boolean.turn_on', 'input_number.create', 'input_number.decrement', 'input_number.delete', 'input_number.increment', 'input_number.max', 'input_number.min', 'input_number.reload', 'input_number.set_range', 'input_number.set_value', 'input_select.create', 'input_select.delete', 'input_select.random', 'input_select.reload', 'input_select.reverse', 'input_select.select_first', 'input_select.select_last', 'input_select.select_next', 'input_select.select_option', 'input_select.select_previous', 'input_select.set_options', 'input_select.shuffle', 'input_select.sort', 'input_text.create', 'input_text.delete', 'input_text.reload', 'input_text.set_value', 'logbook.log', 'notify.google_assistant_sdk', 'notify.mobile_app_fold', 'notify.mobile_app_iphone_sara', 'notify.mobile_app_pixel_tablet', 'notify.mobile_app_pixel_tablet_dine', 'notify.mobile_app_rocket', 'notify.mobile_app_s21_dine', 'notify.mobile_app_xcover_auto', 'notify.notify', 'notify.persistent_notification', 'notify.send_message', 'person.add_device_tracker', 'person.reload', 'person.remove_device_tracker', 'recorder.disable', 'recorder.enable', 'recorder.get_history', 'recorder.get_statistics', 'recorder.import_statistics', 'recorder.purge', 'recorder.purge_entities', 'repairs.create', 'repairs.ignore_all', 'repairs.list', 'repairs.remove', 'repairs.unignore_all', 'scene.apply', 'scene.create', 'scene.delete', 'scene.reload', 'scene.turn_on', 'timer.cancel', 'timer.change', 'timer.create', 'timer.delete', 'timer.finish', 'timer.pause', 'timer.reload', 'timer.set_duration', 'timer.start', 'todo.add_item', 'todo.get_items', 'todo.move_item', 'todo.remove_completed_items', 'todo.remove_item', 'todo.update_item'] %}{% set ns = namespace(out=[]) %}{% for s in cat %}{% if not q or q in s %}{% set ns.out = ns.out + [s] %}{% endif %}{% endfor %}{{ ns.out|join(' ') }}
+- spec:
+    name: ha_call_service
+    description: "Call any Home Assistant service, including services that need no target entity such as areas, labels, repairs and renaming. Pass the service as domain.service and its fields as parameters."
+    parameters:
+      type: object
+      properties:
+        service:
+          type: string
+          description: "For example homeassistant.create_label or homeassistant.rename_entity"
+        parameters:
+          type: object
+          description: "Fields for that service, for example {name: holiday}"
+      required:
+        - service
+  function:
+    type: script
+    sequence:
+      - action: "{{ service }}"
+        data: "{{ parameters | default({}, true) }}"
+      - variables:
+          _function_result: "OK: called {{ service }} with {{ parameters | default({}) | tojson | truncate(200) }}"
+- spec:
+    name: ha_history
+    description: "History of an entity over the last N hours (default 6)."
+    parameters:
+      type: object
+      properties:
+        entity_id:
+          type: string
+          description: "The full entity_id"
+        hours:
+          type: integer
+          description: "Hours to look back, default 6"
+      required:
+        - entity_id
+  function:
+    type: script
+    sequence:
+      - action: recorder.get_history
+        data:
+          entity_id: "{{ entity_id }}"
+          start_time: "{{ (now() - timedelta(hours=(hours|default(6))|int)).isoformat() }}"
+        response_variable: history
+      - variables:
+          _function_result: "{{ history|tojson|truncate(1500) }}"

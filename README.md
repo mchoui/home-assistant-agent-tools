@@ -1,46 +1,51 @@
 # Home Assistant agent tools
 
-Gespreksagent-tools voor Home Assistant, buiten de configuratie om beheerd.
+Conversation-agent tools for Home Assistant, managed outside the Home Assistant configuration.
 
-Deze repo bevat de **functies** (custom functions) die wij aan gespreksagenten geven, als
-YAML-bestand met een versienummer. Toepassen gaat met één commando; niets wordt met de hand
-in de Home Assistant-interface aangepast.
+This repository holds the **custom functions** given to Home Assistant conversation agents,
+as a versioned YAML file. Applying them takes one command; nothing is edited by hand in the
+Home Assistant UI.
 
-## Waarom
+## Why
 
-Home Assistant geeft een gespreksagent met de taal-API "Home Assistant" drie gereedschappen:
-een template renderen, diensten zoeken en een dienst aanroepen. Sommige integraties leveren die
-niet (of niet volledig). Dan is een eigen functielijst nodig. Die lijst hoort in versiebeheer,
-niet in een configuratieveld dat niemand terug kan vinden.
+With the "Home Assistant" LLM API, Home Assistant gives a conversation agent three tools:
+render a template, search services, and call a service. Some integrations do not provide them
+(or not completely). In that case a custom function list is needed. That list belongs in version
+control, not in a configuration field that nobody can find afterwards.
 
-## Inhoud
+## Contents
 
-| bestand | wat |
+| file | what |
 |---|---|
-| `functions/beheer.yaml` | de functieset voor een beheeragent: overzicht, zoeken, details, diensten, uitvoeren, historie |
-| `scripts/apply_functions.py` | past een functiebestand toe op een subentry van `extended_openai_conversation` |
-| `CHANGELOG.md` | wat er per versie veranderde |
+| `functions/admin.yaml` | function set for an admin agent: overview, search, details, services, call, history |
+| `scripts/apply_functions.py` | applies a function file to a subentry of `extended_openai_conversation` |
+| `CHANGELOG.md` | what changed per version |
 
-## Gebruiken
+## Usage
 
 ```bash
 export HA_URL="http://homeassistant.local:8123"
-export HA_TOKEN="..."          # langlevend token, alleen in je omgeving
-python3 scripts/apply_functions.py --agent Beheer --file functions/beheer.yaml
+export HA_TOKEN="..."          # long-lived token, only in your environment
+python3 scripts/apply_functions.py --agent Beheer --file functions/admin.yaml
 ```
 
-Het script zoekt de subentry met die naam, opent de bewerkstroom, vervangt alleen het veld
-`functions` en laat alle andere instellingen staan. Het print nooit een token.
+The script looks up the subentry by its title, opens the edit flow, replaces only the
+`functions` field and leaves all other settings untouched. It never prints a token.
 
-## Valkuilen (bewust gedocumenteerd)
+## Pitfalls (documented on purpose)
 
-1. Het `functions`-veld wordt door de integratie als **Jinja-template** gevalideerd. YAML zet
-   enkele quotes om naar dubbele, en dan faalt de validatie. Schrijf `value_template` daarom als
-   blokscalar (`|-`).
-2. `max` is in Home Assistant een filter, geen variabele. Gebruik een eigen parameternaam.
-3. `response_variable` werkt alleen bij diensten die response-data ondersteunen (zoals
-   `recorder.get_history`), niet bij gewone diensten.
+1. The `functions` field is validated by the integration as a **Jinja template**. YAML turns
+   single quotes into doubled ones, which breaks that validation. Therefore write
+   `value_template` as a block scalar (`|-`).
+2. In Home Assistant, `max` is a filter, not a variable. Use your own parameter name.
+3. `response_variable` only works for services that support response data (such as
+   `recorder.get_history`), not for regular services.
 
-## Licentie
+## Language policy
+
+All content in this repository is written in **English** — code, comments, documentation and
+commit messages. This is a standing rule, not a preference.
+
+## Licence
 
 MIT.
