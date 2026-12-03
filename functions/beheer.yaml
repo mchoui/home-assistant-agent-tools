@@ -1,0 +1,146 @@
+- spec:
+    name: ha_overzicht
+    description: "Overzicht van het huis: gebieden, verdiepingen, labels, aantal entiteiten en hoeveel er nog geen gebied of label hebben."
+    parameters:
+      type: object
+      properties: {}
+  function:
+    type: template
+    value_template: |-
+      {% set ns = namespace(n=0, w=0) %}{% for e in states %}{% if not area_id(e.entity_id) %}{% set ns.n = ns.n + 1 %}{% endif %}{% if not label_id(e.entity_id) %}{% set ns.w = ns.w + 1 %}{% endif %}{% endfor %}Gebieden ({{ areas()|length }}): {{ areas()|join(', ') }}
+      Verdiepingen ({{ floors()|length }}): {{ floors()|join(', ') }}
+      Labels ({{ labels()|length }}): {{ labels()|join(', ') }}
+      Entiteiten: {{ states|length }}, zonder gebied: {{ ns.n }}, zonder label: {{ ns.w }}
+- spec:
+    name: ha_entiteiten
+    description: "Zoekt entiteiten en geeft per regel: entity_id | naam | status | gebied. Filter op gebied, label_naam en/of zoek."
+    parameters:
+      type: object
+      properties:
+        gebied:
+          type: string
+          description: "Naam van het gebied"
+        label_naam:
+          type: string
+          description: "Naam van een label"
+        zoek:
+          type: string
+          description: "Deel van de naam of entity_id"
+        limiet:
+          type: integer
+          description: "Maximaal aantal regels, standaard 40"
+  function:
+    type: template
+    value_template: |-
+      {% set lim = (limiet|default(40))|int %}{% set lab = label_naam|default('') %}{% set gb = gebied|default('') %}{% set zk = (zoek|default(''))|lower %}{% set lab_ents = label_entities(lab) if lab else [] %}{% set ns = namespace(uit=[]) %}{% for e in states %}{% set nm = entity_name(e.entity_id) or '' %}{% set ok = true %}{% if gb and (area_name(e.entity_id) or '')|lower != gb|lower %}{% set ok = false %}{% endif %}{% if lab and e.entity_id not in lab_ents %}{% set ok = false %}{% endif %}{% if zk and zk not in (e.entity_id ~ ' ' ~ nm)|lower %}{% set ok = false %}{% endif %}{% if ok %}{% set ns.uit = ns.uit + [e.entity_id ~ ' | ' ~ nm ~ ' | ' ~ e.state ~ ' | ' ~ (area_name(e.entity_id) or 'geen gebied')] %}{% endif %}{% endfor %}{{ ns.uit[:lim]|join('
+      ') }}{% if ns.uit|length > lim %}
+      ({{ ns.uit|length }} resultaten, eerste {{ lim }} getoond){% endif %}
+- spec:
+    name: ha_entiteit_info
+    description: "Details van een entiteit: status, naam, gebied, apparaat, labels, laatste wijziging en attributen."
+    parameters:
+      type: object
+      properties:
+        entiteit_id:
+          type: string
+          description: "Het volledige entity_id"
+  function:
+    type: template
+    value_template: |-
+      {{ entiteit_id }} = {{ states(entiteit_id) }}
+      naam: {{ entity_name(entiteit_id) }}
+      gebied: {{ area_name(entiteit_id) or 'geen' }}
+      apparaat: {{ device_attr(device_id(entiteit_id), 'name') or 'geen' }}
+      labels: {{ labels(entiteit_id)|join(', ') or 'geen' }}
+      laatst gewijzigd: {{ states[entiteit_id].last_changed }}
+      attributen: {{ states[entiteit_id].attributes|tojson|truncate(600) }}
+- spec:
+    name: ha_diensten
+    description: "Zoekt in de beschikbare diensten (actions). Gebruik dit als je niet zeker weet welke dienst je nodig hebt."
+    parameters:
+      type: object
+      properties:
+        zoek:
+          type: string
+          description: "Deel van de dienstnaam"
+  function:
+    type: template
+    value_template: |-
+      {% set zk = (zoek|default(''))|lower %}{% set cat = ['automation.reload', 'automation.snooze', 'automation.toggle', 'automation.trigger', 'automation.turn_off', 'automation.turn_on', 'automation.turn_on_for', 'calendar.create_event', 'calendar.delete_event', 'calendar.get_events', 'calendar.update_event', 'counter.create', 'counter.decrement', 'counter.delete', 'counter.increment', 'counter.reset', 'counter.set_value', 'homeassistant.add_alias_to_area', 'homeassistant.add_alias_to_entity', 'homeassistant.add_alias_to_floor', 'homeassistant.add_area_to_floor', 'homeassistant.add_category_to_entity', 'homeassistant.add_device_to_area', 'homeassistant.add_entity_to_area', 'homeassistant.add_label_to_area', 'homeassistant.add_label_to_device', 'homeassistant.add_label_to_entity', 'homeassistant.check_config', 'homeassistant.create_area', 'homeassistant.create_category', 'homeassistant.create_floor', 'homeassistant.create_label', 'homeassistant.delete_all_orphaned_entities', 'homeassistant.delete_area', 'homeassistant.delete_category', 'homeassistant.delete_floor', 'homeassistant.delete_label', 'homeassistant.disable_config_entry', 'homeassistant.disable_device', 'homeassistant.disable_entity', 'homeassistant.disable_polling', 'homeassistant.disable_user', 'homeassistant.enable_config_entry', 'homeassistant.enable_device', 'homeassistant.enable_entity', 'homeassistant.enable_polling', 'homeassistant.enable_user', 'homeassistant.expose_entity', 'homeassistant.hide_entity', 'homeassistant.ignore_all_discovered', 'homeassistant.list_orphaned_database_entities', 'homeassistant.reload_all', 'homeassistant.reload_config_entry', 'homeassistant.reload_core_config', 'homeassistant.reload_custom_templates', 'homeassistant.remove_alias_from_area', 'homeassistant.remove_alias_from_entity', 'homeassistant.remove_alias_from_floor', 'homeassistant.remove_area_from_floor', 'homeassistant.remove_category_from_entity', 'homeassistant.remove_device_from_area', 'homeassistant.remove_entity_from_area', 'homeassistant.remove_label_from_area', 'homeassistant.remove_label_from_device', 'homeassistant.remove_label_from_entity', 'homeassistant.rename_entity', 'homeassistant.restart', 'homeassistant.save_persistent_states', 'homeassistant.set_area_aliases', 'homeassistant.set_entity_aliases', 'homeassistant.set_entity_icon', 'homeassistant.set_floor_aliases', 'homeassistant.set_location', 'homeassistant.stop', 'homeassistant.toggle', 'homeassistant.turn_off', 'homeassistant.turn_on', 'homeassistant.unexpose_entity', 'homeassistant.unhide_entity', 'homeassistant.update_area', 'homeassistant.update_category', 'homeassistant.update_device', 'homeassistant.update_entity', 'homeassistant.update_entity_id', 'homeassistant.update_floor', 'homeassistant.update_label', 'input_boolean.create', 'input_boolean.delete', 'input_boolean.reload', 'input_boolean.toggle', 'input_boolean.turn_off', 'input_boolean.turn_on', 'input_number.create', 'input_number.decrement', 'input_number.delete', 'input_number.increment', 'input_number.max', 'input_number.min', 'input_number.reload', 'input_number.set_range', 'input_number.set_value', 'input_select.create', 'input_select.delete', 'input_select.random', 'input_select.reload', 'input_select.reverse', 'input_select.select_first', 'input_select.select_last', 'input_select.select_next', 'input_select.select_option', 'input_select.select_previous', 'input_select.set_options', 'input_select.shuffle', 'input_select.sort', 'input_text.create', 'input_text.delete', 'input_text.reload', 'input_text.set_value', 'logbook.log', 'notify.google_assistant_sdk', 'notify.mobile_app_fold', 'notify.mobile_app_iphone_sara', 'notify.mobile_app_pixel_tablet', 'notify.mobile_app_pixel_tablet_dine', 'notify.mobile_app_rocket', 'notify.mobile_app_s21_dine', 'notify.mobile_app_xcover_auto', 'notify.notify', 'notify.persistent_notification', 'notify.send_message', 'person.add_device_tracker', 'person.reload', 'person.remove_device_tracker', 'recorder.disable', 'recorder.enable', 'recorder.get_history', 'recorder.get_statistics', 'recorder.import_statistics', 'recorder.purge', 'recorder.purge_entities', 'repairs.create', 'repairs.ignore_all', 'repairs.list', 'repairs.remove', 'repairs.unignore_all', 'scene.apply', 'scene.create', 'scene.delete', 'scene.reload', 'scene.turn_on', 'timer.cancel', 'timer.change', 'timer.create', 'timer.delete', 'timer.finish', 'timer.pause', 'timer.reload', 'timer.set_duration', 'timer.start', 'todo.add_item', 'todo.get_items', 'todo.move_item', 'todo.remove_completed_items', 'todo.remove_item', 'todo.update_item'] %}{% set ns = namespace(uit=[]) %}{% for s in cat %}{% if not zk or zk in s %}{% set ns.uit = ns.uit + [s] %}{% endif %}{% endfor %}{{ ns.uit|join(' ') }}
+- spec:
+    name: ha_uitvoeren
+    description: "Voert een Home Assistant-dienst uit, ook diensten zonder doelentiteit zoals gebieden, labels, reparaties en het hernoemen van entiteiten. Geef de dienst als domein.dienst en de velden als parameters."
+    parameters:
+      type: object
+      properties:
+        dienst:
+          type: string
+          description: "Bijvoorbeeld homeassistant.create_label of homeassistant.rename_entity"
+        parameters:
+          type: object
+          description: "De velden van die dienst, bijvoorbeeld {name: vakantie}"
+      required:
+        - dienst
+  function:
+    type: script
+    sequence:
+      - action: "{{ dienst }}"
+        data: "{{ parameters | default({}, true) }}"
+      - variables:
+          _function_result: "OK: {{ dienst }} uitgevoerd met {{ parameters | default({}) | tojson | truncate(200) }}"
+- spec:
+    name: ha_historie
+    description: "Geschiedenis van een entiteit over de laatste N uur (standaard 6)."
+    parameters:
+      type: object
+      properties:
+        entiteit_id:
+          type: string
+          description: "Het volledige entity_id"
+        uren:
+          type: integer
+          description: "Aantal uren terug, standaard 6"
+  function:
+    type: script
+    sequence:
+      - action: recorder.get_history
+        data:
+          entity_id: "{{ entiteit_id }}"
+          start_time: "{{ (now() - timedelta(hours=(uren|default(6))|int)).isoformat() }}"
+        response_variable: hist
+      - variables:
+          _function_result: "{{ hist|tojson|truncate(1500) }}"
+- spec:
+    name: execute_services
+    description: Use this function to execute service of devices in Home Assistant.
+    parameters:
+      type: object
+      properties:
+        list:
+          type: array
+          items:
+            type: object
+            properties:
+              domain:
+                type: string
+                description: The domain of the service
+              service:
+                type: string
+                description: The service to be called
+              service_data:
+                type: object
+                description: The service data object to indicate what to control.
+                properties:
+                  entity_id:
+                    type: string
+                    description: The entity_id retrieved from available devices. It
+                      must start with domain, followed by dot character.
+                required:
+                - entity_id
+            required:
+            - domain
+            - service
+            - service_data
+  function:
+    type: native
+    name: execute_service
